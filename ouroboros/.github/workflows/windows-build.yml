@@ -1,0 +1,61 @@
+name: "Build Windows MVP"
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-tauri:
+    name: Build Ouroboros (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: ouroboros/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Frontend Dependencies
+        working-directory: ./ouroboros
+        run: npm install
+
+      - name: Install Python Backend Dependencies
+        working-directory: ./ouroboros/backend
+        run: pip install -r requirements.txt
+
+      - name: Build Python Sidecar (PyInstaller)
+        working-directory: ./ouroboros/backend
+        shell: bash
+        run: |
+          pyinstaller --onefile --name backend main.py
+          mkdir -p ../src-tauri/sidecars
+          # Tauri expects the binary to be named with the target triple
+          # x86_64-pc-windows-msvc is the default for windows-latest runners
+          cp dist/backend.exe ../src-tauri/sidecars/backend-x86_64-pc-windows-msvc.exe
+
+      - name: Build Tauri App
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: "./ouroboros"
+          tagName: v__VERSION__ # the action automatically replaces \_\_VERSION\_\_ with the app version.
+          releaseName: "Ouroboros v__VERSION__"
+          releaseBody: "MVP Release of Project Ouroboros"
+          releaseDraft: true
+          prerelease: false

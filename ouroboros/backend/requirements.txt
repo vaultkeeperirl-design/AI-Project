@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+langgraph
+langchain-community
+pyinstaller
+pydantic
